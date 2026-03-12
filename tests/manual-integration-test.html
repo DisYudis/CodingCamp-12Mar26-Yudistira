@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integration Test - Productivity Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-section h2 {
+            margin-top: 0;
+            color: #333;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .test-result.pass {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .test-result.fail {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        button {
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #357abd;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        pre {
+            background-color: #f4f4f4;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Productivity Dashboard - Integration Tests</h1>
+    
+    <div class="info">
+        <strong>Test Instructions:</strong>
+        <ol>
+            <li>Click "Run All Tests" to execute the complete integration test suite</li>
+            <li>Each test validates a specific integration scenario</li>
+            <li>Check the console for detailed logs</li>
+            <li>Tests verify data persistence, component interaction, and error handling</li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Controls</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="clearStorage()">Clear Local Storage</button>
+        <button onclick="viewStorage()">View Storage Contents</button>
+    </div>
+
+    <div id="test-results" class="test-section">
+        <h2>Test Results</h2>
+        <p>Click "Run All Tests" to begin...</p>
+    </div>
+
+    <div id="storage-view" class="test-section" style="display: none;">
+        <h2>Local Storage Contents</h2>
+        <pre id="storage-contents"></pre>
+    </div>
+
+    <script>
+        // Import Storage Manager logic
+        const StorageManager = {
+            get(key, defaultValue) {
+                try {
+                    const data = localStorage.getItem(key);
+                    if (data === null) return defaultValue;
+                    return JSON.parse(data);
+                } catch (error) {
+                    console.error(`Failed to get ${key} from storage:`, error);
+                    return defaultValue;
+                }
+            },
+
+            set(key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } catch (error) {
+                    console.error(`Failed to set ${key} in storage:`, error);
+                }
+            },
+
+            remove(key) {
+                try {
+                    localStorage.removeItem(key);
+                } catch (error) {
+                    console.error(`Failed to remove ${key} from storage:`, error);
+                }
+            },
+
+            clear() {
+                try {
+                    localStorage.clear();
+                } catch (error) {
+                    console.error('Failed to clear storage:', error);
+                }
+            },
+
+            isAvailable() {
+                try {
+                    const test = '__storage_test__';
+                    localStorage.setItem(test, test);
+                    localStorage.removeItem(test);
+                    return true;
+                } catch (error) {
+                    return false;
+                }
+            }
+        };
+
+        // Test runner
+        const tests = [];
+        let passCount = 0;
+        let failCount = 0;
+
+        function addTest(name, testFn) {
+            tests.push({ name, testFn });
+        }
+
+        function assert(condition, message) {
+            if (!condition) {
+                throw new Error(message || 'Assertion failed');
+            }
+        }
+
+        function assertEqual(actual, expected, message) {
+            if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+                throw new Error(message || `Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+            }
+        }
+
+        // Define tests
+        addTest('Storage Manager Availability', () => {
+            const isAvailable = StorageManager.isAvailable();
+            assert(isAvailable === true, 'Local Storage should be available');
+        });
+
+        addTest('Complete User Workflow', () => {
+            // Set user name
+            StorageManager.set('dashboard_userName', 'John Doe');
+            assertEqual(StorageManager.get('dashboard_userName', null), 'John Doe', 'User name should persist');
+
+            // Set timer duration
+            StorageManager.set('dashboard_timerDuration', 25);
+            assertEqual(StorageManager.get('dashboard_timerDuration', 25), 25, 'Timer duration should persist');
+
+            // Add tasks
+            const tasks = [
+                { id: '1', text: 'Task 1', completed: false, createdAt: Date.now() },
+                { id: '2', text: 'Task 2', completed: true, createdAt: Date.now() }
+            ];
+            StorageManager.set('dashboard_tasks', tasks);
+            assertEqual(StorageManager.get('dashboard_tasks', []).length, 2, 'Tasks should persist');
+
+            // Add links
+            const links = [
+                { id: '1', title: 'GitHub', url: 'https://github.com', createdAt: Date.now() }
+            ];
+            StorageManager.set('dashboard_links', links);
+            assertEqual(StorageManager.get('dashboard_links', []).length, 1, 'Links should persist');
+
+            // Set theme
+            StorageManager.set('dashboard_theme', 'dark');
+            assertEqual(StorageManager.get('dashboard_theme', 'light'), 'dark', 'Theme should persist');
+        });
+
+        addTest('Data Persistence Across Reload', () => {
+            // Set data
+            const testData = {
+                userName: 'Jane Smith',
+                timerDuration: 45,
+                tasks: [{ id: '1', text: 'Test', completed: false, createdAt: Date.now() }],
+                links: [{ id: '1', title: 'Test', url: 'https://test.com', createdAt: Date.now() }],
+                theme: 'dark'
+            };
+
+            StorageManager.set('dashboard_userName', testData.userName);
+            StorageManager.set('dashboard_timerDuration', testData.timerDuration);
+            StorageManager.set('dashboard_tasks', testData.tasks);
+            StorageManager.set('dashboard_links', testData.links);
+            StorageManager.set('dashboard_theme', testData.theme);
+
+            // Simulate reload by retrieving
+            const retrieved = {
+                userName: StorageManager.get('dashboard_userName', null),
+                timerDuration: StorageManager.get('dashboard_timerDuration', 25),
+                tasks: StorageManager.get('dashboard_tasks', []),
+                links: StorageManager.get('dashboard_links', []),
+                theme: StorageManager.get('dashboard_theme', 'light')
+            };
+
+            assertEqual(retrieved.userName, testData.userName, 'User name should persist across reload');
+            assertEqual(retrieved.timerDuration, testData.timerDuration, 'Timer duration should persist across reload');
+            assertEqual(retrieved.tasks.length, testData.tasks.length, 'Tasks should persist across reload');
+            assertEqual(retrieved.links.length, testData.links.length, 'Links should persist across reload');
+            assertEqual(retrieved.theme, testData.theme, 'Theme should persist across reload');
+        });
+
+        addTest('Component Data Isolation', () => {
+            // Set all data
+            StorageManager.set('dashboard_userName', 'User');
+            StorageManager.set('dashboard_tasks', [{ id: '1', text: 'Task', completed: false, createdAt: Date.now() }]);
+            StorageManager.set('dashboard_links', [{ id: '1', title: 'Link', url: 'https://example.com', createdAt: Date.now() }]);
+
+            // Clear tasks
+            StorageManager.set('dashboard_tasks', []);
+
+            // Other data should be unaffected
+            assertEqual(StorageManager.get('dashboard_userName', null), 'User', 'User name should be unaffected');
+            assertEqual(StorageManager.get('dashboard_tasks', []).length, 0, 'Tasks should be cleared');
+            assertEqual(StorageManager.get('dashboard_links', []).length, 1, 'Links should be unaffected');
+        });
+
+        addTest('Corrupted Data Handling', () => {
+            // Set invalid JSON
+            localStorage.setItem('dashboard_tasks', '{invalid json}');
+            
+            // Should return default value
+            const tasks = StorageManager.get('dashboard_tasks', []);
+            assert(Array.isArray(tasks), 'Should return default array for corrupted data');
+            assertEqual(tasks.length, 0, 'Default array should be empty');
+        });
+
+        addTest('Partial Data Initialization', () => {
+            // Clear all
+            StorageManager.clear();
+            
+            // Set only some data
+            StorageManager.set('dashboard_userName', 'Partial User');
+            StorageManager.set('dashboard_tasks', [{ id: '1', text: 'Task', completed: false, createdAt: Date.now() }]);
+
+            // Load with defaults
+            const userName = StorageManager.get('dashboard_userName', null);
+            const timerDuration = StorageManager.get('dashboard_timerDuration', 25);
+            const tasks = StorageManager.get('dashboard_tasks', []);
+            const links = StorageManager.get('dashboard_links', []);
+            const theme = StorageManager.get('dashboard_theme', 'light');
+
+            assertEqual(userName, 'Partial User', 'Should get stored user name');
+            assertEqual(timerDuration, 25, 'Should get default timer duration');
+            assertEqual(tasks.length, 1, 'Should get stored tasks');
+            assertEqual(links.length, 0, 'Should get default links');
+            assertEqual(theme, 'light', 'Should get default theme');
+        });
+
+        // Run all tests
+        function runAllTests() {
+            console.log('🧪 Starting integration tests...');
+            passCount = 0;
+            failCount = 0;
+            
+            const resultsDiv = document.getElementById('test-results');
+            resultsDiv.innerHTML = '<h2>Test Results</h2>';
+
+            // Clear storage before tests
+            StorageManager.clear();
+
+            tests.forEach(test => {
+                try {
+                    test.testFn();
+                    passCount++;
+                    resultsDiv.innerHTML += `<div class="test-result pass">✓ ${test.name}</div>`;
+                    console.log(`✓ ${test.name}`);
+                } catch (error) {
+                    failCount++;
+                    resultsDiv.innerHTML += `<div class="test-result fail">✗ ${test.name}<br><small>${error.message}</small></div>`;
+                    console.error(`✗ ${test.name}:`, error);
+                }
+            });
+
+            const summary = `<div class="test-result ${failCount === 0 ? 'pass' : 'fail'}">
+                <strong>Summary:</strong> ${passCount} passed, ${failCount} failed out of ${tests.length} tests
+            </div>`;
+            resultsDiv.innerHTML += summary;
+
+            console.log(`\n📊 Summary: ${passCount} passed, ${failCount} failed out of ${tests.length} tests`);
+        }
+
+        function clearStorage() {
+            StorageManager.clear();
+            alert('Local Storage cleared!');
+            console.log('Local Storage cleared');
+        }
+
+        function viewStorage() {
+            const storageDiv = document.getElementById('storage-view');
+            const contentsDiv = document.getElementById('storage-contents');
+            
+            const contents = {
+                userName: StorageManager.get('dashboard_userName', null),
+                timerDuration: StorageManager.get('dashboard_timerDuration', 25),
+                tasks: StorageManager.get('dashboard_tasks', []),
+                links: StorageManager.get('dashboard_links', []),
+                theme: StorageManager.get('dashboard_theme', 'light')
+            };
+
+            contentsDiv.textContent = JSON.stringify(contents, null, 2);
+            storageDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

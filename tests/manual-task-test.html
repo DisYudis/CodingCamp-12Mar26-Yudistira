@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task List Manual Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success { color: green; }
+        .error { color: red; }
+        button {
+            margin: 5px;
+            padding: 8px 15px;
+            cursor: pointer;
+        }
+        #results {
+            margin-top: 20px;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Task List Component Manual Test</h1>
+    
+    <div class="test-section">
+        <h2>Test 1: Generate Task ID</h2>
+        <button onclick="testGenerateTaskId()">Run Test</button>
+        <div id="test1-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 2: Validate Task Text</h2>
+        <button onclick="testValidateTaskText()">Run Test</button>
+        <div id="test2-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 3: Add Task</h2>
+        <button onclick="testAddTask()">Run Test</button>
+        <div id="test3-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 4: Toggle Task Complete</h2>
+        <button onclick="testToggleTaskComplete()">Run Test</button>
+        <div id="test4-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 5: Edit Task</h2>
+        <button onclick="testEditTask()">Run Test</button>
+        <div id="test5-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 6: Delete Task</h2>
+        <button onclick="testDeleteTask()">Run Test</button>
+        <div id="test6-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 7: Render Tasks</h2>
+        <button onclick="testRenderTasks()">Run Test</button>
+        <div id="test7-result"></div>
+        <ul id="task-list" style="margin-top: 10px;"></ul>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 8: Persistence</h2>
+        <button onclick="testPersistence()">Run Test</button>
+        <div id="test8-result"></div>
+    </div>
+    
+    <div id="results">
+        <h3>Test Results</h3>
+        <div id="summary"></div>
+    </div>
+
+    <script>
+        // Mock Storage Manager
+        const StorageManager = {
+            storage: {},
+            get(key, defaultValue) {
+                try {
+                    const data = this.storage[key];
+                    if (data === undefined) return defaultValue;
+                    return JSON.parse(data);
+                } catch (error) {
+                    console.error(`Failed to get ${key} from storage:`, error);
+                    return defaultValue;
+                }
+            },
+            set(key, value) {
+                try {
+                    this.storage[key] = JSON.stringify(value);
+                } catch (error) {
+                    console.error(`Failed to set ${key} in storage:`, error);
+                }
+            }
+        };
+
+        // Mock state
+        let state = {
+            tasks: []
+        };
+
+        // Mock elements
+        const elements = {
+            taskList: document.getElementById('task-list')
+        };
+
+        // Copy task functions from app.js
+        function generateTaskId() {
+            return Date.now().toString();
+        }
+
+        function validateTaskText(text) {
+            const trimmed = text.trim();
+            if (trimmed.length === 0) return null;
+            if (trimmed.length > 500) return null;
+            return trimmed;
+        }
+
+        function addTask(text) {
+            const validatedText = validateTaskText(text);
+            if (!validatedText) {
+                console.error('Invalid task text: must be 1-500 characters after trimming');
+                return false;
+            }
+            const task = {
+                id: generateTaskId(),
+                text: validatedText,
+                completed: false,
+                createdAt: Date.now()
+            };
+            state.tasks.push(task);
+            StorageManager.set('dashboard_tasks', state.tasks);
+            renderTasks();
+            return true;
+        }
+
+        function toggleTaskComplete(id) {
+            const task = state.tasks.find(t => t.id === id);
+            if (!task) {
+                console.error(`Task with id ${id} not found`);
+                return;
+            }
+            task.completed = !task.completed;
+            StorageManager.set('dashboard_tasks', state.tasks);
+            renderTasks();
+        }
+
+        function editTask(id, newText) {
+            const validatedText = validateTaskText(newText);
+            if (!validatedText) {
+                console.error('Invalid task text: must be 1-500 characters after trimming');
+                return false;
+            }
+            const task = state.tasks.find(t => t.id === id);
+            if (!task) {
+                console.error(`Task with id ${id} not found`);
+                return false;
+            }
+            task.text = validatedText;
+            StorageManager.set('dashboard_tasks', state.tasks);
+            renderTasks();
+            return true;
+        }
+
+        function deleteTask(id) {
+            const index = state.tasks.findIndex(t => t.id === id);
+            if (index === -1) {
+                console.error(`Task with id ${id} not found`);
+                return;
+            }
+            state.tasks.splice(index, 1);
+            StorageManager.set('dashboard_tasks', state.tasks);
+            renderTasks();
+        }
+
+        function renderTasks() {
+            elements.taskList.innerHTML = '';
+            state.tasks.forEach(task => {
+                const taskItem = document.createElement('li');
+                taskItem.className = task.completed ? 'task-item completed' : 'task-item';
+                taskItem.dataset.taskId = task.id;
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'task-checkbox';
+                checkbox.checked = task.completed;
+                checkbox.addEventListener('change', () => {
+                    toggleTaskComplete(task.id);
+                });
+                
+                const taskText = document.createElement('span');
+                taskText.className = 'task-text';
+                taskText.textContent = task.text;
+                taskText.style.textDecoration = task.completed ? 'line-through' : 'none';
+                
+                taskItem.appendChild(checkbox);
+                taskItem.appendChild(taskText);
+                elements.taskList.appendChild(taskItem);
+            });
+        }
+
+        // Test functions
+        function testGenerateTaskId() {
+            const id1 = generateTaskId();
+            const id2 = generateTaskId();
+            const result = id1 !== id2 && typeof id1 === 'string';
+            document.getElementById('test1-result').innerHTML = 
+                result ? '<span class="success">✓ PASS: Generated unique IDs</span>' : 
+                '<span class="error">✗ FAIL: IDs not unique</span>';
+        }
+
+        function testValidateTaskText() {
+            const tests = [
+                { input: 'Valid task', expected: 'Valid task', desc: 'Valid text' },
+                { input: '  Trimmed  ', expected: 'Trimmed', desc: 'Trimmed whitespace' },
+                { input: '', expected: null, desc: 'Empty string' },
+                { input: '   ', expected: null, desc: 'Whitespace only' },
+                { input: 'a'.repeat(500), expected: 'a'.repeat(500), desc: 'Max length (500)' },
+                { input: 'a'.repeat(501), expected: null, desc: 'Over max length' }
+            ];
+            
+            let passed = 0;
+            let results = [];
+            tests.forEach(test => {
+                const result = validateTaskText(test.input);
+                const pass = result === test.expected;
+                if (pass) passed++;
+                results.push(`${pass ? '✓' : '✗'} ${test.desc}`);
+            });
+            
+            document.getElementById('test2-result').innerHTML = 
+                `<div>${passed}/${tests.length} tests passed</div><div style="font-size: 0.9em;">${results.join('<br>')}</div>`;
+        }
+
+        function testAddTask() {
+            state.tasks = [];
+            const success = addTask('Test task');
+            const result = success && state.tasks.length === 1 && state.tasks[0].text === 'Test task';
+            document.getElementById('test3-result').innerHTML = 
+                result ? '<span class="success">✓ PASS: Task added successfully</span>' : 
+                '<span class="error">✗ FAIL: Task not added</span>';
+        }
+
+        function testToggleTaskComplete() {
+            state.tasks = [];
+            addTask('Toggle test');
+            const taskId = state.tasks[0].id;
+            const initialState = state.tasks[0].completed;
+            toggleTaskComplete(taskId);
+            const toggled = state.tasks[0].completed !== initialState;
+            document.getElementById('test4-result').innerHTML = 
+                toggled ? '<span class="success">✓ PASS: Task completion toggled</span>' : 
+                '<span class="error">✗ FAIL: Task not toggled</span>';
+        }
+
+        function testEditTask() {
+            state.tasks = [];
+            addTask('Original text');
+            const taskId = state.tasks[0].id;
+            const success = editTask(taskId, 'Edited text');
+            const result = success && state.tasks[0].text === 'Edited text';
+            document.getElementById('test5-result').innerHTML = 
+                result ? '<span class="success">✓ PASS: Task edited successfully</span>' : 
+                '<span class="error">✗ FAIL: Task not edited</span>';
+        }
+
+        function testDeleteTask() {
+            state.tasks = [];
+            addTask('Delete test');
+            const taskId = state.tasks[0].id;
+            deleteTask(taskId);
+            const result = state.tasks.length === 0;
+            document.getElementById('test6-result').innerHTML = 
+                result ? '<span class="success">✓ PASS: Task deleted successfully</span>' : 
+                '<span class="error">✗ FAIL: Task not deleted</span>';
+        }
+
+        function testRenderTasks() {
+            state.tasks = [];
+            addTask('Task 1');
+            addTask('Task 2');
+            toggleTaskComplete(state.tasks[0].id);
+            renderTasks();
+            const items = elements.taskList.querySelectorAll('li');
+            const result = items.length === 2;
+            document.getElementById('test7-result').innerHTML = 
+                result ? '<span class="success">✓ PASS: Tasks rendered (see below)</span>' : 
+                '<span class="error">✗ FAIL: Tasks not rendered correctly</span>';
+        }
+
+        function testPersistence() {
+            state.tasks = [];
+            addTask('Persistent task');
+            const stored = StorageManager.get('dashboard_tasks', []);
+            const result = stored.length === 1 && stored[0].text === 'Persistent task';
+            document.getElementById('test8-result').innerHTML = 
+                result ? '<span class="success">✓ PASS: Task persisted to storage</span>' : 
+                '<span class="error">✗ FAIL: Task not persisted</span>';
+        }
+    </script>
+</body>
+</html>

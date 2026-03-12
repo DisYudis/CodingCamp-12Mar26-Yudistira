@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Storage Manager Property Tests</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .pass {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .fail {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .summary {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e7f3ff;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>Storage Manager Property-Based Tests</h1>
+    <p>This page runs property-based tests for the Storage Manager without requiring Node.js.</p>
+    <button onclick="runTests()">Run Tests</button>
+    <div id="results"></div>
+
+    <script type="module">
+        // Simple property-based testing implementation
+        function generateRandomString(minLength, maxLength) {
+            const length = Math.floor(Math.random() * (maxLength - minLength + 1)) + minLength;
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ';
+            let result = '';
+            for (let i = 0; i < length; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+
+        function generateRandomInteger(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generateRandomTheme() {
+            return Math.random() < 0.5 ? 'light' : 'dark';
+        }
+
+        // Storage Manager implementation
+        const StorageManager = {
+            get(key, defaultValue) {
+                try {
+                    const data = localStorage.getItem(key);
+                    if (data === null) return defaultValue;
+                    return JSON.parse(data);
+                } catch (error) {
+                    console.error(`Failed to get ${key} from storage:`, error);
+                    return defaultValue;
+                }
+            },
+
+            set(key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } catch (error) {
+                    console.error(`Failed to set ${key} in storage:`, error);
+                }
+            }
+        };
+
+        // Test runner
+        window.runTests = function() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<h2>Running tests...</h2>';
+            
+            const results = [];
+            
+            // Property 5: User Name Persistence Round-Trip
+            let property5Pass = true;
+            let property5Failures = [];
+            for (let i = 0; i < 100; i++) {
+                const userName = generateRandomString(1, 50);
+                StorageManager.set('dashboard_userName', userName);
+                const retrieved = StorageManager.get('dashboard_userName', null);
+                if (retrieved !== userName) {
+                    property5Pass = false;
+                    property5Failures.push({ input: userName, output: retrieved });
+                }
+                localStorage.clear();
+            }
+            results.push({
+                name: 'Property 5: User Name Persistence Round-Trip',
+                pass: property5Pass,
+                failures: property5Failures
+            });
+
+            // Property 12: Timer Duration Persistence Round-Trip
+            let property12Pass = true;
+            let property12Failures = [];
+            for (let i = 0; i < 100; i++) {
+                const duration = generateRandomInteger(1, 120);
+                StorageManager.set('dashboard_timerDuration', duration);
+                const retrieved = StorageManager.get('dashboard_timerDuration', 25);
+                if (retrieved !== duration) {
+                    property12Pass = false;
+                    property12Failures.push({ input: duration, output: retrieved });
+                }
+                localStorage.clear();
+            }
+            results.push({
+                name: 'Property 12: Timer Duration Persistence Round-Trip',
+                pass: property12Pass,
+                failures: property12Failures
+            });
+
+            // Property 24: Theme Persistence Round-Trip
+            let property24Pass = true;
+            let property24Failures = [];
+            for (let i = 0; i < 100; i++) {
+                const theme = generateRandomTheme();
+                StorageManager.set('dashboard_theme', theme);
+                const retrieved = StorageManager.get('dashboard_theme', 'light');
+                if (retrieved !== theme) {
+                    property24Pass = false;
+                    property24Failures.push({ input: theme, output: retrieved });
+                }
+                localStorage.clear();
+            }
+            results.push({
+                name: 'Property 24: Theme Persistence Round-Trip',
+                pass: property24Pass,
+                failures: property24Failures
+            });
+
+            // Display results
+            let html = '<h2>Test Results</h2>';
+            let passCount = 0;
+            let failCount = 0;
+
+            results.forEach(result => {
+                if (result.pass) {
+                    passCount++;
+                    html += `<div class="test-result pass">✓ ${result.name} (100 iterations)</div>`;
+                } else {
+                    failCount++;
+                    html += `<div class="test-result fail">✗ ${result.name} (Failed after ${result.failures.length} iterations)<br>`;
+                    html += `First failure: Expected "${result.failures[0].input}", got "${result.failures[0].output}"</div>`;
+                }
+            });
+
+            html += `<div class="summary">
+                <strong>Summary:</strong> ${passCount} passed, ${failCount} failed out of ${results.length} properties tested
+            </div>`;
+
+            resultsDiv.innerHTML = html;
+        };
+    </script>
+</body>
+</html>

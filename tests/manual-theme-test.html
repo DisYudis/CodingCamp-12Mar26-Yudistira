@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Theme Manager Manual Test</title>
+    <style>
+        :root {
+            --bg-primary: #ffffff;
+            --text-primary: #333333;
+            --accent-color: #4a90e2;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #1a1a1a;
+            --text-primary: #e0e0e0;
+            --accent-color: #5ca3f5;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 40px;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: var(--accent-color);
+        }
+
+        button {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            margin: 10px 5px;
+            transition: transform 0.2s ease;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            background: var(--accent-color);
+            color: white;
+            border-radius: 8px;
+        }
+
+        .test-section {
+            margin: 30px 0;
+            padding: 20px;
+            border: 2px solid var(--accent-color);
+            border-radius: 8px;
+        }
+
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(74, 144, 226, 0.1);
+            border-radius: 4px;
+        }
+
+        .pass {
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .fail {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Theme Manager Manual Test</h1>
+        
+        <div class="status">
+            <p><strong>Current Theme:</strong> <span id="current-theme">light</span></p>
+            <p><strong>Data Attribute:</strong> <span id="data-attr">none</span></p>
+            <p><strong>LocalStorage:</strong> <span id="storage-value">none</span></p>
+        </div>
+
+        <div class="test-section">
+            <h2>Manual Tests</h2>
+            <button id="toggle-btn">
+                <span id="theme-icon">🌙</span> Toggle Theme
+            </button>
+            <button id="apply-light">Apply Light</button>
+            <button id="apply-dark">Apply Dark</button>
+            <button id="clear-storage">Clear Storage</button>
+            <button id="reload-page">Reload Page</button>
+        </div>
+
+        <div class="test-section">
+            <h2>Automated Tests</h2>
+            <button id="run-tests">Run All Tests</button>
+            <div id="test-results"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>Test Checklist</h2>
+            <ul>
+                <li>✓ Toggle button switches between light and dark</li>
+                <li>✓ Theme icon changes (🌙 for light, ☀️ for dark)</li>
+                <li>✓ Background and text colors change</li>
+                <li>✓ Theme preference is saved to localStorage</li>
+                <li>✓ Theme persists after page reload</li>
+                <li>✓ Default theme is light when no preference exists</li>
+                <li>✓ Data-theme attribute is updated on document element</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Storage Manager
+        const StorageManager = {
+            get(key, defaultValue) {
+                try {
+                    const data = localStorage.getItem(key);
+                    if (data === null) return defaultValue;
+                    return JSON.parse(data);
+                } catch (error) {
+                    console.error(`Failed to get ${key} from storage:`, error);
+                    return defaultValue;
+                }
+            },
+
+            set(key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } catch (error) {
+                    console.error(`Failed to set ${key} in storage:`, error);
+                }
+            },
+
+            remove(key) {
+                try {
+                    localStorage.removeItem(key);
+                } catch (error) {
+                    console.error(`Failed to remove ${key} from storage:`, error);
+                }
+            }
+        };
+
+        // State
+        let state = {
+            theme: 'light'
+        };
+
+        // Theme functions
+        function toggleTheme() {
+            state.theme = state.theme === 'light' ? 'dark' : 'light';
+            applyTheme(state.theme);
+            StorageManager.set('dashboard_theme', state.theme);
+            updateStatus();
+        }
+
+        function applyTheme(theme) {
+            if (theme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('theme-icon').textContent = '☀️';
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+                document.getElementById('theme-icon').textContent = '🌙';
+            }
+        }
+
+        function updateStatus() {
+            document.getElementById('current-theme').textContent = state.theme;
+            document.getElementById('data-attr').textContent = 
+                document.documentElement.getAttribute('data-theme') || 'none';
+            document.getElementById('storage-value').textContent = 
+                StorageManager.get('dashboard_theme', 'none');
+        }
+
+        // Event listeners
+        document.getElementById('toggle-btn').addEventListener('click', toggleTheme);
+        
+        document.getElementById('apply-light').addEventListener('click', () => {
+            state.theme = 'light';
+            applyTheme(state.theme);
+            StorageManager.set('dashboard_theme', state.theme);
+            updateStatus();
+        });
+
+        document.getElementById('apply-dark').addEventListener('click', () => {
+            state.theme = 'dark';
+            applyTheme(state.theme);
+            StorageManager.set('dashboard_theme', state.theme);
+            updateStatus();
+        });
+
+        document.getElementById('clear-storage').addEventListener('click', () => {
+            StorageManager.remove('dashboard_theme');
+            updateStatus();
+        });
+
+        document.getElementById('reload-page').addEventListener('click', () => {
+            location.reload();
+        });
+
+        // Automated tests
+        document.getElementById('run-tests').addEventListener('click', () => {
+            const results = document.getElementById('test-results');
+            results.innerHTML = '<h3>Test Results:</h3>';
+
+            function addResult(name, passed, message) {
+                const div = document.createElement('div');
+                div.className = 'result';
+                div.innerHTML = `<span class="${passed ? 'pass' : 'fail'}">${passed ? '✓' : '✗'}</span> ${name}: ${message}`;
+                results.appendChild(div);
+            }
+
+            // Test 1: Toggle from light to dark
+            state.theme = 'light';
+            toggleTheme();
+            addResult('Toggle to dark', state.theme === 'dark', `Theme is ${state.theme}`);
+
+            // Test 2: Toggle from dark to light
+            toggleTheme();
+            addResult('Toggle to light', state.theme === 'light', `Theme is ${state.theme}`);
+
+            // Test 3: Apply dark theme
+            applyTheme('dark');
+            const darkAttr = document.documentElement.getAttribute('data-theme') === 'dark';
+            addResult('Apply dark theme', darkAttr, `data-theme is ${document.documentElement.getAttribute('data-theme')}`);
+
+            // Test 4: Apply light theme
+            applyTheme('light');
+            const lightAttr = document.documentElement.getAttribute('data-theme') === 'light';
+            addResult('Apply light theme', lightAttr, `data-theme is ${document.documentElement.getAttribute('data-theme')}`);
+
+            // Test 5: Persistence
+            state.theme = 'dark';
+            StorageManager.set('dashboard_theme', state.theme);
+            const stored = StorageManager.get('dashboard_theme', 'light');
+            addResult('Theme persistence', stored === 'dark', `Stored theme is ${stored}`);
+
+            // Test 6: Default value
+            StorageManager.remove('dashboard_theme');
+            const defaultTheme = StorageManager.get('dashboard_theme', 'light');
+            addResult('Default theme', defaultTheme === 'light', `Default theme is ${defaultTheme}`);
+
+            // Test 7: Icon update
+            applyTheme('dark');
+            const darkIcon = document.getElementById('theme-icon').textContent === '☀️';
+            addResult('Dark theme icon', darkIcon, `Icon is ${document.getElementById('theme-icon').textContent}`);
+
+            applyTheme('light');
+            const lightIcon = document.getElementById('theme-icon').textContent === '🌙';
+            addResult('Light theme icon', lightIcon, `Icon is ${document.getElementById('theme-icon').textContent}`);
+
+            updateStatus();
+        });
+
+        // Initialize
+        state.theme = StorageManager.get('dashboard_theme', 'light');
+        applyTheme(state.theme);
+        updateStatus();
+    </script>
+</body>
+</html>

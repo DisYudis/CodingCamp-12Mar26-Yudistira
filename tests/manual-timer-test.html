@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timer Component Manual Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; }
+        h2 { color: #4a90e2; margin-top: 0; }
+        .timer-display {
+            font-size: 3rem;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+            color: #4a90e2;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        button {
+            background: #4a90e2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        button:hover { background: #3a7bc8; }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .config {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        select, input {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .pass { background: #d4edda; color: #155724; }
+        .fail { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <h1>Focus Timer Component - Manual Test</h1>
+    
+    <div class="test-section">
+        <h2>Timer Display</h2>
+        <div id="timer-display" class="timer-display">25:00</div>
+        
+        <div class="controls">
+            <button id="timer-start">Start</button>
+            <button id="timer-stop">Stop</button>
+            <button id="timer-reset">Reset</button>
+        </div>
+        
+        <div class="config">
+            <label for="timer-duration-select">Duration:</label>
+            <select id="timer-duration-select">
+                <option value="15">15 minutes</option>
+                <option value="25" selected>25 minutes</option>
+                <option value="45">45 minutes</option>
+                <option value="custom">Custom</option>
+            </select>
+            <input 
+                type="number" 
+                id="timer-custom-input" 
+                placeholder="Minutes"
+                min="1"
+                max="120"
+                style="display: none;"
+            >
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="test-results"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Manual Test Instructions</h2>
+        <ol>
+            <li><strong>Initial Display:</strong> Timer should show "25:00" on load</li>
+            <li><strong>Start Timer:</strong> Click Start - timer should count down every second</li>
+            <li><strong>Stop Timer:</strong> Click Stop - timer should pause</li>
+            <li><strong>Resume Timer:</strong> Click Start again - timer should continue from where it stopped</li>
+            <li><strong>Reset Timer:</strong> Click Reset - timer should return to configured duration</li>
+            <li><strong>Change Duration (Preset):</strong> Select "15 minutes" - timer should show "15:00"</li>
+            <li><strong>Change Duration (Custom):</strong> Select "Custom", enter "30" - timer should show "30:00"</li>
+            <li><strong>Persistence:</strong> Set a custom duration, reload page - duration should be remembered</li>
+            <li><strong>Auto-Stop:</strong> Set timer to 5 seconds (custom), start it, wait - should auto-stop at 00:00</li>
+        </ol>
+    </div>
+
+    <script>
+        // Storage Manager Module
+        const StorageManager = {
+            get(key, defaultValue) {
+                try {
+                    const data = localStorage.getItem(key);
+                    if (data === null) return defaultValue;
+                    return JSON.parse(data);
+                } catch (error) {
+                    console.error(`Failed to get ${key} from storage:`, error);
+                    return defaultValue;
+                }
+            },
+            set(key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } catch (error) {
+                    console.error(`Failed to set ${key} in storage:`, error);
+                }
+            }
+        };
+
+        // State
+        let state = {
+            timerDuration: 25,
+            timerRemaining: 25 * 60,
+            timerRunning: false,
+            timerIntervalId: null
+        };
+
+        // DOM Elements
+        const elements = {
+            timerDisplay: document.getElementById('timer-display'),
+            timerStart: document.getElementById('timer-start'),
+            timerStop: document.getElementById('timer-stop'),
+            timerReset: document.getElementById('timer-reset'),
+            timerDurationSelect: document.getElementById('timer-duration-select'),
+            timerCustomInput: document.getElementById('timer-custom-input'),
+            testResults: document.getElementById('test-results')
+        };
+
+        // Timer Functions
+        function formatTimerDisplay(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            const minutesStr = minutes < 10 ? '0' + minutes : minutes;
+            const secsStr = secs < 10 ? '0' + secs : secs;
+            return `${minutesStr}:${secsStr}`;
+        }
+
+        function updateTimerDisplay() {
+            elements.timerDisplay.textContent = formatTimerDisplay(state.timerRemaining);
+        }
+
+        function startTimer() {
+            if (state.timerRunning) return;
+            state.timerRunning = true;
+            
+            state.timerIntervalId = setInterval(() => {
+                if (state.timerRemaining > 0) {
+                    state.timerRemaining--;
+                    updateTimerDisplay();
+                } else {
+                    stopTimer();
+                    addTestResult('Auto-stop at zero', 'Timer stopped automatically at 00:00', 'pass');
+                }
+            }, 1000);
+            
+            updateTimerButtonStates();
+        }
+
+        function stopTimer() {
+            if (!state.timerRunning) return;
+            state.timerRunning = false;
+            
+            if (state.timerIntervalId !== null) {
+                clearInterval(state.timerIntervalId);
+                state.timerIntervalId = null;
+            }
+            
+            updateTimerButtonStates();
+        }
+
+        function resetTimer() {
+            stopTimer();
+            state.timerRemaining = state.timerDuration * 60;
+            updateTimerDisplay();
+        }
+
+        function setTimerDuration(minutes) {
+            if (minutes < 1 || minutes > 120) {
+                console.error('Timer duration must be between 1 and 120 minutes');
+                return;
+            }
+            
+            state.timerDuration = minutes;
+            state.timerRemaining = minutes * 60;
+            StorageManager.set('dashboard_timerDuration', minutes);
+            updateTimerDisplay();
+            
+            addTestResult('Duration changed', `Timer set to ${minutes} minutes`, 'info');
+        }
+
+        function updateTimerButtonStates() {
+            if (state.timerRunning) {
+                elements.timerStart.disabled = true;
+                elements.timerStop.disabled = false;
+            } else {
+                elements.timerStart.disabled = false;
+                elements.timerStop.disabled = true;
+            }
+        }
+
+        function addTestResult(title, message, type) {
+            const result = document.createElement('div');
+            result.className = `test-result ${type}`;
+            result.innerHTML = `<strong>${title}:</strong> ${message}`;
+            elements.testResults.appendChild(result);
+        }
+
+        // Event Listeners
+        elements.timerStart.addEventListener('click', () => {
+            startTimer();
+            addTestResult('Start clicked', 'Timer started', 'info');
+        });
+
+        elements.timerStop.addEventListener('click', () => {
+            stopTimer();
+            addTestResult('Stop clicked', 'Timer stopped', 'info');
+        });
+
+        elements.timerReset.addEventListener('click', () => {
+            resetTimer();
+            addTestResult('Reset clicked', 'Timer reset to configured duration', 'info');
+        });
+
+        elements.timerDurationSelect.addEventListener('change', (e) => {
+            const value = e.target.value;
+            if (value === 'custom') {
+                elements.timerCustomInput.style.display = 'inline-block';
+                elements.timerCustomInput.focus();
+            } else {
+                elements.timerCustomInput.style.display = 'none';
+                const minutes = parseInt(value, 10);
+                setTimerDuration(minutes);
+            }
+        });
+
+        elements.timerCustomInput.addEventListener('change', (e) => {
+            const minutes = parseInt(e.target.value, 10);
+            if (isNaN(minutes) || minutes < 1 || minutes > 120) {
+                alert('Please enter a duration between 1 and 120 minutes');
+                e.target.value = '';
+                return;
+            }
+            setTimerDuration(minutes);
+        });
+
+        // Initialize
+        function init() {
+            state.timerDuration = StorageManager.get('dashboard_timerDuration', 25);
+            state.timerRemaining = state.timerDuration * 60;
+            
+            updateTimerDisplay();
+            updateTimerButtonStates();
+            
+            const presetOptions = [15, 25, 45];
+            if (presetOptions.includes(state.timerDuration)) {
+                elements.timerDurationSelect.value = state.timerDuration.toString();
+            } else {
+                elements.timerDurationSelect.value = 'custom';
+                elements.timerCustomInput.style.display = 'inline-block';
+                elements.timerCustomInput.value = state.timerDuration;
+            }
+            
+            addTestResult('Initialization', `Timer loaded with ${state.timerDuration} minutes from storage`, 'pass');
+        }
+
+        init();
+    </script>
+</body>
+</html>
